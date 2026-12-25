@@ -86,7 +86,10 @@ export function CreateForm() {
   const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState("");
 
-  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+  const MAX_AUDIO_BYTES = 150 * 1024 * 1024;
+const ALLOWED_AUDIO_EXTENSIONS = [".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"];
+const ALLOWED_AUDIO_MIME_TYPES = new Set(["audio/mpeg","audio/mp3","audio/wav","audio/wave","audio/x-wav","audio/mp4","audio/x-m4a","audio/aac","audio/ogg","audio/flac","audio/x-flac"]);
+async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const nextTitle = title.trim();
@@ -104,6 +107,8 @@ export function CreateForm() {
 
     setUploading(true);
     setNotice("Uploading to media-private...");
+
+    let storagePath: string | null = null;
 
     try {
       const supabase = createClient();
@@ -123,7 +128,7 @@ export function CreateForm() {
       // 2. Build a clean, collision-free storage path
       const probedDurationSec = await probeAudioDurationSec(file);
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const storagePath = `${user.id}/${Date.now()}-${safeName}`;
+      storagePath = `${user.id}/${Date.now()}-${safeName}`;
 
       // 3. Upload file to private bucket
       const { error: uploadError } = await supabase.storage
