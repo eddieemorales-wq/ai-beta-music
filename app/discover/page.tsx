@@ -137,7 +137,7 @@ export default function DiscoverPage() {
       const res = await fetch('/api/media', { cache: 'no-store' });
       const data = await readJsonSafe(res);
       if (!res.ok) {
-        setFeedError(data.error || 'Failed to load discover feed');
+        setFeedError(typeof data.error === 'string' ? data.error : 'Failed to load discover feed');
       } else {
         setItems(Array.isArray(data.items) ? data.items : []);
         if (typeof data.authenticated === "boolean") setAuthenticated(data.authenticated);
