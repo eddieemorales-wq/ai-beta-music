@@ -1,10 +1,13 @@
+﻿import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!supabaseUrl || !serviceRoleKey) {
@@ -12,6 +15,23 @@ export async function GET() {
       { error: 'Missing Supabase environment variables' },
       { status: 500 }
     );
+  }
+
+  let userId: string | null = null;
+  if (anonKey) {
+    const cookieStore = await cookies();
+    const authClient = createServerClient(supabaseUrl, anonKey, {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll();
+        },
+        setAll() {},
+      },
+    });
+    const {
+      data: { user },
+    } = await authClient.auth.getUser();
+    userId = user?.id ?? null;
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -29,6 +49,7 @@ export async function GET() {
   }
 
   return NextResponse.json({
+    authenticated: Boolean(userId),
     items: data ?? [],
     count: data?.length ?? 0,
   });
