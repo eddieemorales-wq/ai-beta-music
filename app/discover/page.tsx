@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/components/app-provider';
 import { loadLibrary, saveLibrary, type LibraryState } from '@/lib/library';
 import type { Track } from '@/lib/tracks';
@@ -33,10 +34,18 @@ function toProviderTrack(item: MediaItem, signedUrl = ''): Track {
   };
 }
 
+async function readJsonSafe(res) {
+  const text = await res.text();
+  if (!text) return {};
+  try { return JSON.parse(text); } catch { return {}; }
+}
+
 export default function DiscoverPage() {
   const { current, playing, toggle, playSignedUrl } = useApp();
 
   const [items, setItems] = useState<MediaItem[]>([]);
+  const [authenticated, setAuthenticated] = useState(null);
+  const [requiresSignIn, setRequiresSignIn] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [discoverMode, setDiscoverMode] = useState<DiscoverMode>('unheard');
   const [loadingFeed, setLoadingFeed] = useState(true);
@@ -126,11 +135,12 @@ export default function DiscoverPage() {
     setFeedError(null);
     try {
       const res = await fetch('/api/media', { cache: 'no-store' });
-      const data = await res.json();
+      const data = await readJsonSafe(res);
       if (!res.ok) {
         setFeedError(data.error || 'Failed to load discover feed');
       } else {
-        setItems(data.items ?? []);
+        setItems(Array.isArray(data.items) ? data.items : []);
+        if (typeof data.authenticated === "boolean") setAuthenticated(data.authenticated);
       }
     } catch {
       setFeedError('Network error while loading discover feed');
@@ -213,6 +223,12 @@ export default function DiscoverPage() {
   ]);
 
   async function playItem(item: MediaItem) {
+    if (authenticated === false) {
+      setActiveItem(item);
+      setRequiresSignIn(true);
+      setAudioError('Create a free profile or sign in to stream tracks.');
+      return;
+    }
     if (current?.id === item.id && current.audioUrl) {
       toggle();
       return;
@@ -231,6 +247,12 @@ export default function DiscoverPage() {
 
       if (seq !== requestSeqRef.current) return;
 
+      if (res.status === 401) {
+        setAuthenticated(false);
+        setRequiresSignIn(true);
+        setAudioError('Create a free profile or sign in to stream tracks.');
+        return;
+      }
       if (!res.ok || !data.url) {
         setAudioError(data.error || `Signed URL failed (${res.status})`);
       } else {
