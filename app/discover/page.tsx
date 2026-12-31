@@ -34,7 +34,7 @@ function toProviderTrack(item: MediaItem, signedUrl = ''): Track {
   };
 }
 
-async function readJsonSafe(res) {
+async function readJsonSafe(res: Response): Promise<Record<string, unknown>> {
   const text = await res.text();
   if (!text) return {};
   try { return JSON.parse(text); } catch { return {}; }
@@ -44,7 +44,7 @@ export default function DiscoverPage() {
   const { current, playing, toggle, playSignedUrl } = useApp();
 
   const [items, setItems] = useState<MediaItem[]>([]);
-  const [authenticated, setAuthenticated] = useState(null);
+  const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [requiresSignIn, setRequiresSignIn] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [discoverMode, setDiscoverMode] = useState<DiscoverMode>('unheard');
